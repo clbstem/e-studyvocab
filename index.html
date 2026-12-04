@@ -1,0 +1,2115 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>E-StudyVocabAI</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono cho phiên âm IPA -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#FAF6F5',
+                            100: '#F4EBE9',
+                            200: '#E6D2CE',
+                            600: '#D32F2F',
+                            700: '#B71C1C',
+                            800: '#8E0000',
+                            900: '#5C0000',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Hiệu ứng lật thẻ 3D mượt mà */
+        .perspective-1000 {
+            perspective: 1000px;
+        }
+        .transform-style-3d {
+            transform-style: preserve-3d;
+        }
+        .backface-hidden {
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+        }
+        .rotate-y-180 {
+            transform: rotateY(180deg);
+        }
+
+        /* Hiệu ứng sóng âm thanh khi AI đang đọc */
+        @keyframes soundWave {
+            0%, 100% { height: 6px; }
+            50% { height: 20px; }
+        }
+        .wave-bar {
+            width: 3px;
+            background-color: currentColor;
+            border-radius: 9999px;
+            animation: soundWave 0.8s ease-in-out infinite;
+        }
+        .wave-bar:nth-child(2) { animation-delay: 0.15s; }
+        .wave-bar:nth-child(3) { animation-delay: 0.3s; }
+        .wave-bar:nth-child(4) { animation-delay: 0.45s; }
+
+        /* Thanh cuộn tinh tế */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #FAF6F5;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #E6D2CE;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #f47474;
+        }
+    </style>
+</head>
+
+
+    <!-- Thông báo nổi (Toast Notification thay thế alert) -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- Header Điều Hướng -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+            <!-- Logo -->
+            <div class="flex items-center gap-3">
+<div class="w-10 h-10 rounded-xl bg-white border border-slate-200 overflow-hidden flex items-center justify-center shadow-md">
+    <img src="beenew.png.jpg" alt="Logo Con Ong" class="w-full h-full object-cover">
+</div>
+
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span class="font-extrabold text-lg sm:text-xl tracking-tight text-brand-700 whitespace-nowrap">E-StudyVocabAI</span>
+                    </div>
+                    <p class="text-xs text-slate-500 hidden md:block">Work Like A Bee</p>
+                </div>
+            </div>
+
+            <!-- Thanh điều hướng các chế độ -->
+            <nav class="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200">
+                <button onclick="switchTab('library')" id="tab-library" class="tab-btn px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center gap-2 bg-white text-brand-800 shadow-sm">
+                    <i class="fa-solid fa-folder-open"></i>
+                    <span>Thư viện thẻ</span>
+                </button>
+                <button onclick="switchTab('review')" id="tab-review" class="tab-btn px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center gap-2 text-slate-600 hover:text-slate-900 relative">
+                    <i class="fa-solid fa-graduation-cap"></i>
+                    <span>Ôn tập SR</span>
+                    <span id="dueBadgeHeader" class="hidden px-1.5 py-0.5 text-[11px] font-bold bg-brand-600 text-white rounded-full">0</span>
+                </button>
+                <button onclick="switchTab('attendance')" id="tab-attendance" class="tab-btn px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center gap-2 text-slate-600 hover:text-slate-900">
+                    <i class="fa-solid fa-calendar-check"></i>
+                    <span class="hidden sm:inline">Điểm danh & Tiến độ</span>
+                    <span class="sm:hidden">Tiến độ</span>
+                </button>
+            </nav>
+
+            <!-- Bộ chọn giọng đọc nhanh & Streak -->
+            <div class="flex items-center gap-2 sm:gap-3">
+                <!-- Khu vực Đăng nhập Tài khoản Google & Đồng bộ Đám mây -->
+                <div id="authHeaderContainer" class="flex items-center">
+                    <button onclick="signInWithGoogleAccount()" id="googleLoginBtn" class="flex items-center gap-1.5 sm:gap-2 bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold shadow-sm transition-all">
+                        <i class="fa-brands fa-google text-red-500"></i>
+                        <span class="hidden sm:inline">Đăng nhập Google</span>
+                        <span class="sm:hidden">Google</span>
+                    </button>
+                </div>
+
+                <button onclick="openApiKeyModal()" id="headerApiStatusBtn" class="hidden md:flex items-center gap-1.5 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-800 px-3 py-1.5 rounded-xl text-xs font-bold transition-colors" title="Cấu hình Gemini API Key">
+                    <i class="fa-solid fa-key text-indigo-600"></i>
+                    <span id="apiStatusLabel">Cấu hình AI</span>
+                </button>
+                <div class="hidden sm:flex items-center gap-1.5 bg-amber-50 border border-amber-200 text-amber-800 px-3 py-1.5 rounded-xl text-sm font-bold" title="Chuỗi ngày học liên tiếp">
+                    <i class="fa-solid fa-fire text-amber-500"></i>
+                    <span id="headerStreakCount">0</span> ngày
+                </div>
+                <select id="voiceAccentSelect" onchange="syncAccent(this.value)" class="hidden lg:block text-xs font-medium bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-2 text-slate-700 focus:outline-none focus:border-brand-800" title="Chọn giọng đọc bản xứ">
+                    <option value="en-US">🇺🇸 Giọng Anh - Mỹ</option>
+                    <option value="en-GB">🇬🇧 Giọng Anh - Anh</option>
+                </select>
+            </div>
+        </div>
+    </header>
+
+    <!-- Nội Dung Chính -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+        <!-- ==================== TAB 1: THƯ VIỆN TỪ VỰNG & TẠO THẺ AI ==================== -->
+        <section id="view-library" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            
+            <!-- Cột Trái: Quản lý Thư Mục & Nhập/Xuất Dữ Liệu (4 cột trên desktop) -->
+            <aside class="lg:col-span-4 space-y-6">
+                <!-- Box Quản Lý Thư Mục (Folders) -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="font-bold text-slate-800 flex items-center gap-2">
+                            <i class="fa-solid fa-folder-tree text-brand-800"></i>
+                            Thư mục chủ đề
+                        </h3>
+                        <button onclick="openFolderModal()" class="text-xs font-semibold bg-brand-50 text-brand-800 hover:bg-brand-100 border border-brand-200 px-2.5 py-1.5 rounded-lg transition-colors flex items-center gap-1">
+                            <i class="fa-solid fa-plus"></i> Thư mục mới
+                        </button>
+                    </div>
+
+                    <!-- Danh sách thư mục -->
+                    <div id="folderListContainer" class="space-y-1.5 max-h-64 overflow-y-auto pr-1">
+                        <!-- Render động bằng JS -->
+                    </div>
+                </div>
+
+                <!-- Box Cài đặt Giọng Đọc (Hiển thị trên Mobile/Tablet) & Nhập/Xuất File -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+                    <h3 class="font-bold text-slate-800 flex items-center gap-2 text-sm">
+                        <i class="fa-solid fa-cloud-arrow-up text-brand-800"></i>
+                        Tài khoản Google & Sao lưu dữ liệu
+                    </h3>
+
+                    <!-- Trạng thái đồng bộ đám mây (Hiển thị trên cả Mobile & Desktop) -->
+                    <div id="cloudSyncCard" class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <img id="userAvatarImg" src="https://placehold.co/32x32/991b1b/ffffff?text=G" alt="Avatar" class="w-8 h-8 rounded-full border border-slate-300 hidden object-cover">
+                                <div id="guestIconBox" class="w-8 h-8 rounded-full bg-slate-200 text-slate-600 flex items-center justify-center shrink-0">
+                                    <i class="fa-solid fa-user text-xs"></i>
+                                </div>
+                                <div class="min-w-0">
+                                    <p id="userDisplayName" class="text-xs font-bold text-slate-800 truncate">Chế độ Khách (Lưu trên máy)</p>
+                                    <p id="cloudSyncStatusText" class="text-[11px] text-slate-500 truncate">Đăng nhập Google để đồng bộ vĩnh viễn</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div id="cloudActionButtons" class="flex gap-2">
+                            <button type="button" onclick="signInWithGoogleAccount()" class="w-full py-2 px-3 bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 rounded-xl text-xs font-bold flex items-center justify-center gap-2 shadow-sm transition-colors">
+                                <i class="fa-brands fa-google text-red-500"></i> Đăng nhập bằng Google
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-500 mb-1">Giọng đọc AI</label>
+                            <select id="voiceAccentMobile" onchange="syncAccent(this.value)" class="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-2 text-slate-700">
+                                <option value="en-US">🇺🇸 Anh - Mỹ (US)</option>
+                                <option value="en-GB">🇬🇧 Anh - Anh (UK)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-500 mb-1">Tốc độ phát âm</label>
+                            <select id="voiceRateSelect" class="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-2 text-slate-700">
+                                <option value="0.95">1.0x (Chuẩn)</option>
+                                <option value="0.65">0.65x (Chậm rõ)</option>
+                                <option value="1.2">1.2x (Nhanh)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="pt-3 border-t border-slate-100 space-y-2">
+                        <button type="button" onclick="openApiKeyModal()" class="w-full py-2.5 px-3 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition-colors">
+                            <i class="fa-solid fa-key"></i> Cài đặt Gemini API Key (Chạy Offline/Web)
+                        </button>
+                        <label for="fileUpload" class="w-full py-2.5 px-3 bg-slate-800 hover:bg-slate-900 text-white rounded-xl text-xs font-semibold cursor-pointer flex items-center justify-center gap-2 transition-colors">
+                            <i class="fa-solid fa-file-import"></i> Nhập danh sách (.txt, .csv, .json)
+                        </label>
+                        <input type="file" id="fileUpload" accept=".txt,.csv,.json" class="hidden">
+
+                        <div class="grid grid-cols-2 gap-2">
+                            <button type="button" onclick="exportData('txt')" class="py-2 px-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors">
+                                <i class="fa-solid fa-file-lines"></i> Xuất TXT
+                            </button>
+                            <button type="button" onclick="exportData('json')" class="py-2 px-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors">
+                                <i class="fa-solid fa-database"></i> Sao lưu JSON
+                            </button>
+                        </div>
+                        <button type="button" onclick="copyBackupToClipboard()" class="w-full py-2 px-3 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors">
+                            <i class="fa-regular fa-copy"></i> Sao chép dữ liệu dự phòng (Clipboard)
+                        </button>
+                        <p class="text-[11px] text-slate-500 leading-relaxed">
+                            * Định dạng file .txt: <code class="bg-slate-100 px-1 rounded">Từ vựng - Nghĩa</code> trên mỗi dòng. Hệ thống sẽ tự lưu vào thư mục đang chọn.
+                        </p>
+                    </div>
+                </div>
+            </aside>
+
+            <!-- Cột Phải: Form Tạo Thẻ AI & Danh Sách Flashcard (8 cột trên desktop) -->
+            <div class="lg:col-span-8 space-y-6">
+                
+                <!-- Form Tạo Flashcard Tích Hợp Gemini AI -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                        <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                            <i class="fa-solid fa-wand-magic-sparkles text-brand-800"></i>
+                            Tạo Flashcard Thông Minh
+                        </h2>
+                        <button type="button" onclick="openApiKeyModal()" class="text-xs font-medium text-indigo-700 hover:text-indigo-900 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-2.5 py-1 rounded-full transition-colors flex items-center gap-1.5">
+                            <i class="fa-solid fa-microchip"></i>
+                            <span id="formAiModeText">AI + Từ điển thông minh sẵn sàng</span>
+                        </button>
+                    </div>
+
+                    <form id="vocabForm" class="space-y-4">
+                        <!-- Hàng 1: Từ vựng + Nút AI + Từ loại -->
+                        <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                            <div class="sm:col-span-6">
+                                <label for="wordInput" class="block text-xs font-semibold text-slate-600 mb-1">Từ vựng Tiếng Anh <span class="text-red-500">*</span></label>
+                                <div class="relative flex">
+                                    <input type="text" id="wordInput" placeholder="VD: Resilience, Serendipity..." required
+                                        class="w-full pl-3.5 pr-10 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium focus:bg-white focus:outline-none focus:border-brand-800 transition-colors">
+                                    <button type="button" onclick="speakText(document.getElementById('wordInput').value)" title="Nghe phát âm thử"
+                                        class="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg text-slate-400 hover:text-brand-800 hover:bg-brand-50 flex items-center justify-center transition-colors">
+                                        <i class="fa-solid fa-volume-high text-sm"></i>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="sm:col-span-3">
+                                <label for="posInput" class="block text-xs font-semibold text-slate-600 mb-1">Từ loại</label>
+                                <select id="posInput" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium focus:bg-white focus:outline-none focus:border-brand-800">
+                                    <option value="Noun (n)">Noun (Danh từ)</option>
+                                    <option value="Verb (v)">Verb (Động từ)</option>
+                                    <option value="Adjective (adj)">Adjective (Tính từ)</option>
+                                    <option value="Adverb (adv)">Adverb (Trạng từ)</option>
+                                    <option value="Phrasal Verb">Phrasal Verb (Cụm ĐT)</option>
+                                    <option value="Idiom">Idiom (Thành ngữ)</option>
+                                    <option value="Preposition">Preposition (Giới từ)</option>
+                                    <option value="Other">Khác</option>
+                                </select>
+                            </div>
+
+                            <div class="sm:col-span-3 flex items-end">
+                                <button type="button" id="aiAutoFillBtn" onclick="autoFillWithAI()"
+                                    class="w-full py-2.5 px-3 bg-gradient-to-r from-indigo-600 to-brand-800 hover:from-indigo-700 hover:to-brand-900 text-white rounded-xl text-xs sm:text-sm font-bold shadow-sm transition-all flex items-center justify-center gap-1.5">
+                                    <i class="fa-solid fa-sparkles"></i>
+                                    <span>Tra cứu AI</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Hàng 2: Phiên âm IPA + Nghĩa Tiếng Việt + Thư mục lưu trữ -->
+                        <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                            <div class="sm:col-span-3">
+                                <label for="ipaInput" class="block text-xs font-semibold text-slate-600 mb-1">Phiên âm IPA</label>
+                                <input type="text" id="ipaInput" placeholder="/rɪˈzɪliəns/"
+                                    class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono text-sm text-indigo-700 focus:bg-white focus:outline-none focus:border-brand-800">
+                            </div>
+
+                            <div class="sm:col-span-5">
+                                <label for="meaningInput" class="block text-xs font-semibold text-slate-600 mb-1">Nghĩa Tiếng Việt <span class="text-slate-400 font-normal">(Tự động nếu để trống)</span></label>
+                                <input type="text" id="meaningInput" placeholder="VD: Khả năng phục hồi, kiên cường"
+                                    class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium focus:bg-white focus:outline-none focus:border-brand-800">
+                            </div>
+
+                            <div class="sm:col-span-4">
+                                <label for="cardFolderSelect" class="block text-xs font-semibold text-slate-600 mb-1">Lưu vào thư mục</label>
+                                <select id="cardFolderSelect" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium focus:bg-white focus:outline-none focus:border-brand-800"></select>
+                            </div>
+                        </div>
+
+                        <!-- Hàng 3: Câu ví dụ ngữ cảnh & Bản dịch -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label for="exampleInput" class="block text-xs font-semibold text-slate-600 mb-1">Câu ví dụ ngữ cảnh (Tiếng Anh)</label>
+                                <input type="text" id="exampleInput" placeholder="Câu ví dụ chứa từ vựng..."
+                                    class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm focus:bg-white focus:outline-none focus:border-brand-800">
+                            </div>
+                            <div>
+                                <label for="exampleViInput" class="block text-xs font-semibold text-slate-600 mb-1">Dịch nghĩa câu ví dụ</label>
+                                <input type="text" id="exampleViInput" placeholder="Bản dịch tiếng Việt của câu ví dụ..."
+                                    class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm focus:bg-white focus:outline-none focus:border-brand-800">
+                            </div>
+                        </div>
+
+                        <button type="submit" class="w-full py-3 bg-brand-800 hover:bg-brand-900 text-white rounded-xl font-bold text-sm shadow-sm transition-colors flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-plus-circle"></i>
+                            <span>Lưu Flashcard vào Thư viện & Lịch ôn tập</span>
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Thanh tìm kiếm & Tiêu đề thư mục hiện tại -->
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="flex items-center gap-2">
+                        <h3 id="currentFolderTitle" class="text-base font-extrabold text-slate-800">Tất cả từ vựng</h3>
+                        <span id="filteredCardCount" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-brand-100 text-brand-800">0 thẻ</span>
+                    </div>
+                    <div class="relative w-full sm:w-64">
+                        <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                        <input type="text" id="searchInput" oninput="renderCards()" placeholder="Tìm từ vựng hoặc nghĩa..."
+                            class="w-full pl-8 pr-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-medium focus:outline-none focus:border-brand-800">
+                    </div>
+                </div>
+
+                <!-- Lưới hiển thị Flashcards -->
+                <div id="flashcardList" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+            </div>
+        </section>
+
+        <!-- ==================== TAB 2: ÔN TẬP SPACED REPETITION 5 MỐC ==================== -->
+        <section id="view-review" class="hidden max-w-3xl mx-auto space-y-6">
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-5">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+                    <div>
+                        <h2 class="text-lg font-extrabold text-slate-900 flex items-center gap-2">
+                            <i class="fa-solid fa-brain text-brand-800"></i>
+                            Phòng Luyện Tập Spaced Repetition
+                        </h2>
+                        <p class="text-xs text-slate-500 mt-0.5">Chu kỳ 5 mốc: 10 phút → 24 giờ → 3 ngày → 1 tuần → 1 tháng</p>
+                    </div>
+                    <select id="reviewFolderFilter" onchange="initReviewSession()" class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:border-brand-800"></select>
+                </div>
+
+                <!-- Khu vực thẻ đang ôn tập -->
+                <div id="reviewWorkspace"></div>
+            </div>
+
+            <!-- Danh sách hàng đợi sắp đến hạn -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+                <h3 class="text-sm font-bold text-slate-800 mb-3 flex items-center gap-2">
+                    <i class="fa-solid fa-clock-rotate-left text-indigo-600"></i>
+                    Lịch trình ôn tập chi tiết
+                </h3>
+                <div id="upcomingQueueList" class="divide-y divide-slate-100 max-h-72 overflow-y-auto pr-1"></div>
+            </div>
+        </section>
+
+        <!-- ==================== TAB 3: ĐIỂM DANH HÀNG NGÀY & THỐNG KÊ TIẾN ĐỘ ==================== -->
+        <section id="view-attendance" class="hidden max-w-4xl mx-auto space-y-6">
+            <!-- Banner Điểm Danh & Chuỗi Streak -->
+            <div class="bg-gradient-to-r from-brand-900 via-brand-800 to-slate-900 rounded-2xl p-6 sm:p-8 text-white shadow-md flex flex-col sm:flex-row items-center justify-between gap-6">
+                <div class="space-y-2 text-center sm:text-left">
+                    <span class="inline-block text-xs font-bold uppercase tracking-wider px-3 py-1 rounded-full bg-white/15 text-amber-300">
+                        Kỷ luật tạo nên thành công
+                    </span>
+                    <h2 class="text-2xl sm:text-3xl font-extrabold">
+                        Chuỗi luyện tập: <span id="streakDisplayBig" class="text-amber-400">0</span> ngày liên tiếp
+                    </h2>
+                    <p id="todayDateLabel" class="text-xs sm:text-sm text-slate-200"></p>
+                    <p id="totalCheckInDays" class="text-xs text-slate-300"></p>
+                </div>
+                <button id="checkInBtn" onclick="performDailyCheckIn()" class="px-6 py-3.5 rounded-xl font-bold text-sm shadow-lg transition-all flex items-center gap-2 bg-amber-400 hover:bg-amber-300 text-slate-950 cursor-pointer shrink-0">
+                    <i class="fa-solid fa-calendar-check text-lg"></i>
+                    <span id="checkInBtnText">Điểm danh hôm nay</span>
+                </button>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- Lịch điểm danh 14 ngày gần nhất -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+                    <h3 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+                        <i class="fa-solid fa-calendar-days text-brand-800"></i>
+                        Nhật ký điểm danh 14 ngày gần nhất
+                    </h3>
+                    <div id="attendanceCalendarGrid" class="grid grid-cols-7 gap-2"></div>
+                </div>
+
+                <!-- Biểu đồ phân bổ 5 mốc ghi nhớ -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+                    <h3 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+                        <i class="fa-solid fa-chart-simple text-indigo-600"></i>
+                        Phân bổ mức độ ghi nhớ (Spaced Repetition)
+                    </h3>
+                    <div id="masteryStatsContainer" class="space-y-3"></div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Modal Tạo / Đổi tên Thư mục -->
+    <div id="folderModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-md w-full p-6 space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 id="folderModalTitle" class="text-base font-extrabold text-slate-900">Tạo thư mục chủ đề mới</h3>
+                <button onclick="closeFolderModal()" class="text-slate-400 hover:text-slate-600">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <input type="hidden" id="editingFolderId">
+            <div>
+                <label for="folderNameInput" class="block text-xs font-semibold text-slate-600 mb-1.5">Tên thư mục / Chủ đề</label>
+                <input type="text" id="folderNameInput" placeholder="VD: Từ vựng Vật lý lượng tử, IELTS Writing..."
+                    class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium focus:bg-white focus:outline-none focus:border-brand-800">
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+                <button type="button" onclick="closeFolderModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">Hủy</button>
+                <button type="button" onclick="saveFolder()" class="px-4 py-2 rounded-xl bg-brand-800 hover:bg-brand-900 text-white text-xs font-bold">Lưu thư mục</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Cấu hình Gemini API Key -->
+    <div id="apiKeyModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-md w-full p-6 space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-base font-extrabold text-slate-900 flex items-center gap-2">
+                    <i class="fa-solid fa-key text-indigo-600"></i>
+                    Cấu hình Google Gemini AI
+                </h3>
+                <button onclick="closeApiKeyModal()" class="text-slate-400 hover:text-slate-600">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <p class="text-xs text-slate-600 leading-relaxed">
+                Nhập <b>Gemini API Key</b> cá nhân để kích hoạt tra cứu AI chuyên sâu khi mở tệp HTML độc lập trên máy tính. Nếu để trống, hệ thống sẽ tự dùng khóa môi trường hoặc <b>Smart Dictionary</b> tích hợp sẵn.
+            </p>
+            <div>
+                <label for="geminiApiKeyInput" class="block text-xs font-semibold text-slate-600 mb-1.5">Gemini API Key</label>
+                <input type="password" id="geminiApiKeyInput" placeholder="AIzaSy..."
+                    class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-mono text-xs focus:bg-white focus:outline-none focus:border-indigo-600">
+            </div>
+            <div class="flex items-center justify-between gap-2 pt-2">
+                <button type="button" onclick="clearApiKey()" class="px-3 py-2 rounded-xl text-rose-600 hover:bg-rose-50 text-xs font-semibold">Xóa Key</button>
+                <div class="flex gap-2">
+                    <button type="button" onclick="closeApiKeyModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">Đóng</button>
+                    <button type="button" onclick="saveApiKey()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">Lưu cấu hình</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithCustomToken, signInAnonymously, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, getDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Khởi tạo Firebase Cloud Sync (Tự động kết nối môi trường Canvas hoặc cấu hình dự án)
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'estudy-vocab-ai-stem';
+        let firebaseConfig = null;
+        try {
+            if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+                firebaseConfig = JSON.parse(__firebase_config);
+            }
+        } catch (e) {
+            console.warn('Không tìm thấy cấu hình Firebase mặc định:', e);
+        }
+if (!firebaseConfig) {
+  firebaseConfig = {
+    apiKey: "AIzaSyAYkEpcIXIC1tOfThPK6fvb_miEgrI9xmo",
+    authDomain: "e-studyvocabai.firebaseapp.com",
+    projectId: "e-studyvocabai",
+    storageBucket: "e-studyvocabai.firebasestorage.app",
+    messagingSenderId: "995581068304",
+    appId: "1:995581068304:web:a4f754214eb5672472b695",
+    measurementId: "G-M01K95MK95"
+  };
+}
+        let fbApp = null;
+        let fbAuth = null;
+        let fbDb = null;
+        let currentCloudUser = null;
+        let unsubscribeCloudDoc = null;
+        let isApplyingRemoteSnapshot = false;
+
+        if (firebaseConfig) {
+            try {
+                fbApp = initializeApp(firebaseConfig);
+                fbAuth = getAuth(fbApp);
+                fbDb = getFirestore(fbApp);
+
+                // Đăng nhập token môi trường nếu có
+                (async () => {
+                    try {
+                        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                            await signInWithCustomToken(fbAuth, __initial_auth_token);
+                        }
+                    } catch (err) {
+                        console.warn('Khởi tạo phiên đăng nhập tự động:', err);
+                    }
+                })();
+
+                onAuthStateChanged(fbAuth, async (user) => {
+                    currentCloudUser = user;
+                    updateAuthUI(user);
+                    if (user && !user.isAnonymous) {
+                        await setupRealtimeCloudSync(user);
+                    } else if (unsubscribeCloudDoc) {
+                        unsubscribeCloudDoc();
+                        unsubscribeCloudDoc = null;
+                    }
+                });
+            } catch (err) {
+                console.warn('Lỗi khởi tạo Firebase:', err);
+            }
+        }
+
+        // Cập nhật giao diện Header & Thẻ Đồng bộ khi đăng nhập / đăng xuất
+        function updateAuthUI(user) {
+            const headerContainer = document.getElementById('authHeaderContainer');
+            const avatarImg = document.getElementById('userAvatarImg');
+            const guestIcon = document.getElementById('guestIconBox');
+            const nameEl = document.getElementById('userDisplayName');
+            const statusEl = document.getElementById('cloudSyncStatusText');
+            const actionBtns = document.getElementById('cloudActionButtons');
+
+            if (user && !user.isAnonymous) {
+                const displayName = user.displayName || user.email || 'Tài khoản Google';
+                const photo = user.photoURL || `https://placehold.co/32x32/991b1b/ffffff?text=${encodeURIComponent(displayName.charAt(0).toUpperCase())}`;
+
+                if (headerContainer) {
+                    headerContainer.innerHTML = `
+                        <div class="flex items-center gap-2 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-xl">
+                            <img src="${photo}" onerror="this.src='https://placehold.co/24x24/991b1b/ffffff?text=G'" class="w-6 h-6 rounded-full object-cover">
+                            <span class="text-xs font-bold text-emerald-900 max-w-[90px] sm:max-w-[120px] truncate">${window.escapeHTML ? window.escapeHTML(displayName) : displayName}</span>
+                            <button onclick="signOutGoogleAccount()" title="Đăng xuất" class="text-emerald-700 hover:text-rose-600 ml-1 text-xs">
+                                <i class="fa-solid fa-right-from-bracket"></i>
+                            </button>
+                        </div>
+                    `;
+                }
+
+                if (avatarImg) {
+                    avatarImg.src = photo;
+                    avatarImg.classList.remove('hidden');
+                }
+                if (guestIcon) guestIcon.classList.add('hidden');
+                if (nameEl) nameEl.textContent = displayName;
+                if (statusEl) {
+                    statusEl.innerHTML = `<span class="text-emerald-600 font-semibold"><i class="fa-solid fa-cloud-check mr-1"></i>Đã bật tự động đồng bộ đám mây</span>`;
+                }
+                if (actionBtns) {
+                    actionBtns.innerHTML = `
+                        <button type="button" onclick="syncNowToCloud(true)" class="flex-1 py-2 px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors">
+                            <i class="fa-solid fa-arrows-rotate"></i> Đồng bộ ngay
+                        </button>
+                        <button type="button" onclick="signOutGoogleAccount()" class="py-2 px-3 bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 rounded-xl text-xs font-semibold flex items-center justify-center gap-1 transition-colors">
+                            <i class="fa-solid fa-right-from-bracket"></i> Thoát
+                        </button>
+                    `;
+                }
+            } else {
+                if (headerContainer) {
+                    headerContainer.innerHTML = `
+                        <button onclick="signInWithGoogleAccount()" id="googleLoginBtn" class="flex items-center gap-1.5 sm:gap-2 bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold shadow-sm transition-all">
+                            <i class="fa-brands fa-google text-red-500"></i>
+                            <span class="hidden sm:inline">Đăng nhập Google</span>
+                            <span class="sm:hidden">Google</span>
+                        </button>
+                    `;
+                }
+                if (avatarImg) avatarImg.classList.add('hidden');
+                if (guestIcon) guestIcon.classList.remove('hidden');
+                if (nameEl) nameEl.textContent = 'Chế độ Khách (Lưu trên máy)';
+                if (statusEl) statusEl.textContent = 'Đăng nhập Google để sao lưu không mất file';
+                if (actionBtns) {
+                    actionBtns.innerHTML = `
+                        <button type="button" onclick="signInWithGoogleAccount()" class="w-full py-2 px-3 bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 rounded-xl text-xs font-bold flex items-center justify-center gap-2 shadow-sm transition-colors">
+                            <i class="fa-brands fa-google text-red-500"></i> Đăng nhập bằng Google
+                        </button>
+                    `;
+                }
+            }
+        }
+
+        // Lắng nghe & hợp nhất dữ liệu thời gian thực từ Firestore theo đường dẫn chuẩn người dùng
+        async function setupRealtimeCloudSync(user) {
+            if (!fbDb || !user) return;
+            if (unsubscribeCloudDoc) unsubscribeCloudDoc();
+
+            const userVocabDocRef = doc(fbDb, 'artifacts', appId, 'users', user.uid, 'vocabStorage', 'mainData');
+
+            try {
+                const initialSnap = await getDoc(userVocabDocRef);
+                if (!initialSnap.exists()) {
+                    // Lần đầu đăng nhập: Tải toàn bộ dữ liệu hiện có trên máy lên đám mây
+                    await syncNowToCloud(false);
+                }
+            } catch (err) {
+                console.warn('Kiểm tra dữ liệu đám mây ban đầu:', err);
+            }
+
+            unsubscribeCloudDoc = onSnapshot(userVocabDocRef, (docSnap) => {
+                if (!docSnap.exists()) return;
+                const cloudData = docSnap.data();
+                if (!cloudData) return;
+
+                isApplyingRemoteSnapshot = true;
+                try {
+                    if (Array.isArray(cloudData.folders) && cloudData.folders.length > 0) {
+                        window.folders = cloudData.folders;
+                    }
+                    if (Array.isArray(cloudData.cards)) {
+                        window.cards = cloudData.cards;
+                    }
+                    if (Array.isArray(cloudData.attendanceDates)) {
+                        window.attendanceDates = cloudData.attendanceDates;
+                    }
+
+                    // Cập nhật lại giao diện ngay lập tức
+                    if (typeof window.refreshAllViewsFromCloud === 'function') {
+                        window.refreshAllViewsFromCloud();
+                    }
+                } finally {
+                    isApplyingRemoteSnapshot = false;
+                }
+            }, (error) => {
+                console.warn('Lỗi đồng bộ thời gian thực:', error);
+            });
+        }
+
+        // Đẩy dữ liệu hiện tại lên tài khoản Google Cloud
+        window.syncNowToCloud = async function(showNotification = false) {
+            if (isApplyingRemoteSnapshot) return;
+            if (!fbDb || !currentCloudUser || currentCloudUser.isAnonymous) return;
+
+            const statusEl = document.getElementById('cloudSyncStatusText');
+            if (statusEl) {
+                statusEl.innerHTML = `<span class="text-indigo-600 font-semibold"><i class="fa-solid fa-spinner fa-spin mr-1"></i>Đang đồng bộ lên Google Cloud...</span>`;
+            }
+
+            try {
+                const userVocabDocRef = doc(fbDb, 'artifacts', appId, 'users', currentCloudUser.uid, 'vocabStorage', 'mainData');
+                await setDoc(userVocabDocRef, {
+                    folders: window.folders || [],
+                    cards: window.cards || [],
+                    attendanceDates: window.attendanceDates || [],
+                    updatedAt: Date.now(),
+                    userEmail: currentCloudUser.email || ''
+                }, { merge: true });
+
+                const timeStr = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+                if (statusEl) {
+                    statusEl.innerHTML = `<span class="text-emerald-600 font-semibold"><i class="fa-solid fa-cloud-check mr-1"></i>Đã đồng bộ lúc ${timeStr}</span>`;
+                }
+                if (showNotification && window.showToast) {
+                    window.showToast('Đã đồng bộ toàn bộ thư viện lên tài khoản Google!', 'success');
+                }
+            } catch (err) {
+                if (statusEl) {
+                    statusEl.innerHTML = `<span class="text-amber-600 font-semibold"><i class="fa-solid fa-triangle-exclamation mr-1"></i>Đã lưu cục bộ (Chờ kết nối mạng)</span>`;
+                }
+                if (showNotification && window.showToast) {
+                    window.showToast('Không thể đồng bộ đám mây lúc này, dữ liệu đã được lưu an toàn trên máy.', 'warning');
+                }
+            }
+        };
+
+        // Kích hoạt đăng nhập Google OAuth
+        window.signInWithGoogleAccount = async function() {
+            if (!fbAuth) {
+                if (window.showToast) {
+                    window.showToast('Đang chạy ở chế độ tệp độc lập (Offline). Hãy dùng nút "Sao lưu JSON" để lưu file về máy an toàn!', 'info');
+                }
+                return;
+            }
+
+            try {
+                const provider = new GoogleAuthProvider();
+                provider.setCustomParameters({ prompt: 'select_account' });
+                const result = await signInWithPopup(fbAuth, provider);
+                if (result.user && window.showToast) {
+                    window.showToast(`Chào mừng ${result.user.displayName || 'bạn'}! Dữ liệu học tập đã được liên kết với Google.`, 'success');
+                }
+            } catch (error) {
+                if (error.code === 'auth/popup-closed-by-user') return;
+                if (window.showToast) {
+                    window.showToast(`Không thể mở cửa sổ đăng nhập Google (${error.code || 'Lỗi kết nối'}). Hãy kiểm tra trình chặn popup.`, 'error');
+                }
+            }
+        };
+
+        window.signOutGoogleAccount = async function() {
+            if (!fbAuth) return;
+            try {
+                await signOut(fbAuth);
+                if (window.showToast) {
+                    window.showToast('Đã đăng xuất khỏi tài khoản Google.', 'info');
+                }
+            } catch (err) {
+                console.warn('Lỗi đăng xuất:', err);
+            }
+        };
+    </script>
+
+    <script>
+        /**
+         * ============================================================================
+         * 1. CẤU HÌNH HỆ THỐNG & DỮ LIỆU KHỞI TẠO
+         * ============================================================================
+         */
+        const STORAGE_KEYS = {
+            FOLDERS: 'estudy_folders_v2',
+            CARDS: 'estudy_cards_v2',
+            ATTENDANCE: 'estudy_attendance_v2',
+            API_KEY: 'estudy_gemini_api_key_v1'
+        };
+
+        // 5 mốc thời gian chuẩn khoa học theo đường cong quên lãng Ebbinghaus
+        const SR_STAGES = [
+            { stage: 0, label: 'Mới tạo (Chưa ôn)', delayMs: 0 },
+            { stage: 1, label: 'Mốc 1 (10 phút)', delayMs: 10 * 60 * 1000 },
+            { stage: 2, label: 'Mốc 2 (24 giờ)', delayMs: 24 * 60 * 60 * 1000 },
+            { stage: 3, label: 'Mốc 3 (3 ngày)', delayMs: 3 * 24 * 60 * 60 * 1000 },
+            { stage: 4, label: 'Mốc 4 (1 tuần)', delayMs: 7 * 24 * 60 * 60 * 1000 },
+            { stage: 5, label: 'Mốc 5 (1 tháng)', delayMs: 30 * 24 * 60 * 60 * 1000 }
+        ];
+
+        // Khởi tạo danh sách thư mục mặc định
+        const DEFAULT_FOLDERS = [
+            { id: 'folder_stem', name: 'Khoa học & Công nghệ STEM' },
+            { id: 'folder_ielts', name: 'Từ vựng Học thuật (IELTS)' },
+            { id: 'folder_daily', name: 'Giao tiếp hàng ngày' }
+        ];
+
+        // Khởi tạo dữ liệu thẻ mẫu ban đầu
+        const DEFAULT_CARDS = [
+            {
+                id: 'card_demo_1',
+                folderId: 'folder_stem',
+                word: 'Hypothesis',
+                pos: 'Noun (n)',
+                ipa: '/haɪˈpɒθəsɪs/',
+                meaning: 'Giả thuyết khoa học',
+                example: 'Scientists conducted experiments to test their hypothesis.',
+                exampleVi: 'Các nhà khoa học đã tiến hành thí nghiệm để kiểm chứng giả thuyết của họ.',
+                stage: 0,
+                nextReview: Date.now(),
+                createdAt: Date.now()
+            },
+            {
+                id: 'card_demo_2',
+                folderId: 'folder_stem',
+                word: 'Algorithm',
+                pos: 'Noun (n)',
+                ipa: '/ˈælɡərɪðəm/',
+                meaning: 'Thuật toán',
+                example: 'The search engine uses a complex algorithm to rank results.',
+                exampleVi: 'Công cụ tìm kiếm sử dụng một thuật toán phức tạp để xếp hạng kết quả.',
+                stage: 1,
+                nextReview: Date.now() + 10 * 60 * 1000,
+                createdAt: Date.now()
+            },
+            {
+                id: 'card_demo_3',
+                folderId: 'folder_ielts',
+                word: 'Resilience',
+                pos: 'Noun (n)',
+                ipa: '/rɪˈzɪliəns/',
+                meaning: 'Khả năng phục hồi, sự kiên cường',
+                example: 'She showed great resilience after overcoming the difficult challenge.',
+                exampleVi: 'Cô ấy đã thể hiện sự kiên cường tuyệt vời sau khi vượt qua thử thách khó khăn.',
+                stage: 0,
+                nextReview: Date.now(),
+                createdAt: Date.now()
+            }
+        ];
+
+        // Nạp trạng thái ứng dụng từ LocalStorage
+        var folders = JSON.parse(localStorage.getItem(STORAGE_KEYS.FOLDERS)) || DEFAULT_FOLDERS;
+        var cards = JSON.parse(localStorage.getItem(STORAGE_KEYS.CARDS)) || DEFAULT_CARDS;
+        var attendanceDates = JSON.parse(localStorage.getItem(STORAGE_KEYS.ATTENDANCE)) || [];
+        let selectedFolderId = 'all';
+        let currentReviewQueue = [];
+        let isReviewCardFlipped = false;
+
+        function saveState() {
+            localStorage.setItem(STORAGE_KEYS.FOLDERS, JSON.stringify(folders));
+            localStorage.setItem(STORAGE_KEYS.CARDS, JSON.stringify(cards));
+            localStorage.setItem(STORAGE_KEYS.ATTENDANCE, JSON.stringify(attendanceDates));
+            updateDueBadge();
+            // Tự động đồng bộ lên tài khoản Google nếu người dùng đã đăng nhập
+            if (typeof window.syncNowToCloud === 'function') {
+                window.syncNowToCloud(false);
+            }
+        }
+
+        window.refreshAllViewsFromCloud = function() {
+            localStorage.setItem(STORAGE_KEYS.FOLDERS, JSON.stringify(folders));
+            localStorage.setItem(STORAGE_KEYS.CARDS, JSON.stringify(cards));
+            localStorage.setItem(STORAGE_KEYS.ATTENDANCE, JSON.stringify(attendanceDates));
+            renderFolders();
+            renderCards();
+            renderAttendanceView();
+            updateDueBadge();
+        };
+        /**
+         * ============================================================================
+         * 2. TÍCH HỢP GEMINI AI + SMART FALLBACK (TỪ ĐIỂN TÍCH HỢP & FREE DICTIONARY)
+         * ============================================================================
+         */
+        // Kho từ điển STEM & Học thuật tích hợp sẵn (Hoạt động cả khi mất mạng 100%)
+        const BUILTIN_STEM_DICT = {
+            'hello': { ipa: '/həˈləʊ/', pos: 'Other', meaning: 'Xin chào, lời chào hỏi', example: 'Hello, welcome to our STEM science exhibition.', exampleVi: 'Xin chào, chào mừng đến với triển lãm khoa học STEM của chúng tôi.' },
+            'resilience': { ipa: '/rɪˈzɪliəns/', pos: 'Noun (n)', meaning: 'Khả năng phục hồi, sự kiên cường', example: 'She showed great resilience after overcoming the difficult experiment.', exampleVi: 'Cô ấy đã thể hiện sự kiên cường tuyệt vời sau khi vượt qua thí nghiệm khó khăn.' },
+            'serendipity': { ipa: '/ˌserənˈdɪpəti/', pos: 'Noun (n)', meaning: 'Sự tình cờ may mắn (khám phá bất ngờ)', example: 'Penicillin was discovered through scientific serendipity.', exampleVi: 'Thuốc kháng sinh Penicillin được phát hiện nhờ một sự tình cờ may mắn trong khoa học.' },
+            'hypothesis': { ipa: '/haɪˈpɒθəsɪs/', pos: 'Noun (n)', meaning: 'Giả thuyết khoa học', example: 'Scientists conducted experiments to test their hypothesis.', exampleVi: 'Các nhà khoa học đã tiến hành thí nghiệm để kiểm chứng giả thuyết của họ.' },
+            'algorithm': { ipa: '/ˈælɡərɪðəm/', pos: 'Noun (n)', meaning: 'Thuật toán', example: 'The search engine uses a complex algorithm to rank results.', exampleVi: 'Công cụ tìm kiếm sử dụng một thuật toán phức tạp để xếp hạng kết quả.' },
+            'perseverance': { ipa: '/ˌpɜːsɪˈvɪərəns/', pos: 'Noun (n)', meaning: 'Sự kiên trì, bền bỉ', example: 'Success in learning a language requires daily perseverance.', exampleVi: 'Thành công trong việc học ngôn ngữ đòi hỏi sự kiên trì mỗi ngày.' },
+            'innovation': { ipa: '/ˌɪnəˈveɪʃn/', pos: 'Noun (n)', meaning: 'Sự đổi mới, sáng tạo công nghệ', example: 'Technological innovation drives sustainable economic growth.', exampleVi: 'Đổi mới công nghệ thúc đẩy tăng trưởng kinh tế bền vững.' },
+            'sustainable': { ipa: '/səˈsteɪnəbl/', pos: 'Adjective (adj)', meaning: 'Bền vững, thân thiện môi trường', example: 'Solar power is a clean and sustainable source of energy.', exampleVi: 'Năng lượng mặt trời là một nguồn năng lượng sạch và bền vững.' },
+            'artificial': { ipa: '/ˌɑːtɪˈfɪʃl/', pos: 'Adjective (adj)', meaning: 'Nhân tạo', example: 'Artificial intelligence is transforming modern education.', exampleVi: 'Trí tuệ nhân tạo đang biến đổi nền giáo dục hiện đại.' },
+            'analyze': { ipa: '/ˈænəlaɪz/', pos: 'Verb (v)', meaning: 'Phân tích', example: 'Researchers analyze data to find meaningful patterns.', exampleVi: 'Các nhà nghiên cứu phân tích dữ liệu để tìm ra các quy luật có ý nghĩa.' },
+            'experiment': { ipa: '/ɪkˈsperɪmənt/', pos: 'Noun (n)', meaning: 'Cuộc thí nghiệm', example: 'The chemistry experiment produced an unexpected color change.', exampleVi: 'Thí nghiệm hóa học đã tạo ra sự thay đổi màu sắc bất ngờ.' },
+            'photosynthesis': { ipa: '/ˌfəʊtəʊˈsɪnθəsɪs/', pos: 'Noun (n)', meaning: 'Quá trình quang hợp', example: 'Plants convert sunlight into chemical energy through photosynthesis.', exampleVi: 'Thực vật chuyển hóa ánh sáng mặt trời thành năng lượng hóa học thông qua quang hợp.' },
+            'ecosystem': { ipa: '/ˈiːkəʊsɪstəm/', pos: 'Noun (n)', meaning: 'Hệ sinh thái', example: 'Protecting the forest ecosystem is vital for biodiversity.', exampleVi: 'Bảo vệ hệ sinh thái rừng có vai trò sống còn đối với đa dạng sinh học.' },
+            'efficient': { ipa: '/ɪˈfɪʃnt/', pos: 'Adjective (adj)', meaning: 'Có hiệu quả, năng suất cao', example: 'Electric vehicles are much more energy-efficient than gasoline cars.', exampleVi: 'Xe điện tiết kiệm năng lượng hơn nhiều so với xe chạy xăng.' },
+            'collaborate': { ipa: '/kəˈlæbəreɪt/', pos: 'Verb (v)', meaning: 'Cộng tác, hợp tác', example: 'Students collaborate in teams to build a working robot.', exampleVi: 'Học sinh hợp tác theo nhóm để chế tạo một chú robot hoạt động được.' }
+        };
+
+        function getStoredApiKey() {
+            return (localStorage.getItem(STORAGE_KEYS.API_KEY) || '').trim();
+        }
+
+        function updateApiStatusUI() {
+            const hasKey = Boolean(getStoredApiKey());
+            const label = document.getElementById('apiStatusLabel');
+            const formText = document.getElementById('formAiModeText');
+            if (label) {
+                label.textContent = hasKey ? 'Gemini AI: Đã bật' : 'Cấu hình AI';
+            }
+            if (formText) {
+                formText.textContent = hasKey
+                    ? 'Gemini AI (API Key cá nhân) đang hoạt động'
+                    : 'Chế độ AI + Smart Dictionary tự động';
+            }
+        }
+
+        function openApiKeyModal() {
+            const modal = document.getElementById('apiKeyModal');
+            const input = document.getElementById('geminiApiKeyInput');
+            input.value = getStoredApiKey();
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            input.focus();
+        }
+
+        function closeApiKeyModal() {
+            const modal = document.getElementById('apiKeyModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function saveApiKey() {
+            const val = document.getElementById('geminiApiKeyInput').value.trim();
+            if (val) {
+                localStorage.setItem(STORAGE_KEYS.API_KEY, val);
+                showToast('Đã lưu Gemini API Key thành công!', 'success');
+            } else {
+                localStorage.removeItem(STORAGE_KEYS.API_KEY);
+                showToast('Đã chuyển sang chế độ tự động (Canvas / Smart Fallback).', 'info');
+            }
+            updateApiStatusUI();
+            closeApiKeyModal();
+        }
+
+        function clearApiKey() {
+            localStorage.removeItem(STORAGE_KEYS.API_KEY);
+            document.getElementById('geminiApiKeyInput').value = '';
+            updateApiStatusUI();
+            showToast('Đã xóa API Key cá nhân.', 'info');
+        }
+
+        // Làm sạch chuỗi JSON nếu AI trả về kèm markdown ```json ... ```
+        function cleanAndParseJSON(rawText) {
+            const cleaned = rawText
+                .replace(/^```(?:json)?\s*/i, '')
+                .replace(/\s*```$/i, '')
+                .trim();
+            return JSON.parse(cleaned);
+        }
+
+        // Chuẩn hóa từ loại về đúng danh sách lựa chọn của ứng dụng
+        function normalizePartOfSpeech(rawPos, fallbackPos) {
+            if (!rawPos) return fallbackPos || 'Noun (n)';
+            const lower = rawPos.toLowerCase();
+            if (lower.includes('phrasal')) return 'Phrasal Verb';
+            if (lower.includes('idiom')) return 'Idiom';
+            if (lower.includes('adverb') || lower === 'adv') return 'Adverb (adv)';
+            if (lower.includes('adjective') || lower === 'adj') return 'Adjective (adj)';
+            if (lower.includes('verb') || lower === 'v') return 'Verb (v)';
+            if (lower.includes('noun') || lower === 'n') return 'Noun (n)';
+            if (lower.includes('preposition') || lower === 'prep') return 'Preposition';
+            return fallbackPos || 'Other';
+        }
+
+        // Gọi Gemini API (hỗ trợ cả khóa tự động của Canvas lẫn API Key người dùng tự nhập)
+        async function fetchWordAnalysisFromGemini(word, posHint) {
+            const apiKey = getStoredApiKey() || "";
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+            const prompt = `Phân tích từ vựng tiếng Anh "${word}" (gợi ý từ loại: ${posHint}).
+Trả về duy nhất 1 đối tượng JSON (không giải thích thêm) gồm các trường:
+- ipa: Phiên âm IPA chuẩn quốc tế (bắt đầu và kết thúc bằng dấu /).
+- pos: Từ loại chuẩn xác nhất, chọn 1 trong các giá trị: "Noun (n)", "Verb (v)", "Adjective (adj)", "Adverb (adv)", "Phrasal Verb", "Idiom", "Preposition", "Other".
+- meaning: Nghĩa tiếng Việt ngắn gọn, tự nhiên, chính xác nhất.
+- example: Một câu ví dụ tiếng Anh tự nhiên, giàu ngữ cảnh có chứa từ "${word}".
+- exampleVi: Bản dịch tiếng Việt chuẩn xác của câu ví dụ trên.`;
+
+            const payload = {
+                contents: [{ parts: [{ text: prompt }] }],
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "OBJECT",
+                        properties: {
+                            ipa: { type: "STRING" },
+                            pos: { type: "STRING" },
+                            meaning: { type: "STRING" },
+                            },
+                            },    
+                            example: { type: "STRING" },
+                            exampleVi: { type: "STRING" }
+                        },
+                        required: ["ipa", "pos", "meaning", "example", "exampleVi"]
+                    }
+                }
+            
+
+            const delays = [1000, 2000];
+            for (let attempt = 0; attempt <= delays.length; attempt++) {
+                try {
+                    const response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                    const result = await response.json();
+                    const text = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+                    if (!text) throw new Error("Empty AI response");
+                    return cleanAndParseJSON(text);
+                } catch (err) {
+                    if (attempt === delays.length) throw err;
+                    await new Promise(res => setTimeout(res, delays[attempt]));
+                }
+            }
+
+        // Hệ thống dự phòng thông minh (Smart Fallback): Từ điển tích hợp + Free Dictionary API + Dịch tự động
+        async function fetchSmartFallbackDictionary(word, posHint) {
+            const key = word.toLowerCase().trim();
+
+            // 1. Kiểm tra kho từ điển STEM tích hợp sẵn (tốc độ tức thì, không cần mạng)
+            if (BUILTIN_STEM_DICT[key]) {
+                return { ...BUILTIN_STEM_DICT[key], source: 'Kho từ điển STEM tích hợp' };
+            }
+
+            let ipa = '';
+            let pos = posHint;
+            let example = '';
+            let engDef = '';
+
+            // 2. Truy vấn Free Dictionary API (miễn phí, không cần API Key) để lấy IPA & ví dụ chuẩn
+            try {
+                const dictRes = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(key)}`);
+                if (dictRes.ok) {
+                    const dictData = await dictRes.json();
+                    const entry = dictData[0];
+                    if (entry) {
+                        ipa = entry.phonetic || (entry.phonetics?.find(p => p.text)?.text) || '';
+                        const firstMeaning = entry.meanings?.[0];
+                        if (firstMeaning) {
+                            pos = normalizePartOfSpeech(firstMeaning.partOfSpeech, posHint);
+                            const defObj = firstMeaning.definitions?.find(d => d.example) || firstMeaning.definitions?.[0];
+                            if (defObj) {
+                                engDef = defObj.definition || '';
+                                example = defObj.example || '';
+                            }
+                        }
+                    }
+                }
+            } catch (_) {
+                // Bỏ qua nếu ngoại tuyến
+            }
+
+            // 3. Dịch nghĩa sang tiếng Việt qua MyMemory Translation API (không cần API Key)
+            let meaningVi = '';
+            let exampleVi = '';
+            try {
+                const transRes = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(word)}&langpair=en|vi`);
+                if (transRes.ok) {
+                    const transData = await transRes.json();
+                    meaningVi = transData?.responseData?.translatedText || '';
+                }
+                if (example) {
+                    const exTransRes = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(example)}&langpair=en|vi`);
+                    if (exTransRes.ok) {
+                        const exTransData = await exTransRes.json();
+                        exampleVi = exTransData?.responseData?.translatedText || '';
+                    }
+                }
+            } catch (_) {
+                // Bỏ qua nếu ngoại tuyến
+            }
+
+            if (!ipa) ipa = `/${key}/`;
+            if (!example) {
+                example = `Students are practicing the word "${word}" in a real-world context.`;
+                exampleVi = `Học sinh đang luyện tập từ "${word}" trong ngữ cảnh thực tế.`;
+            }
+            if (!meaningVi || meaningVi.toLowerCase() === key) {
+                meaningVi = engDef ? `(Anh-Anh) ${engDef}` : `Nghĩa của từ "${word}"`;
+            }
+
+            return {
+                ipa: ipa,
+                pos: pos, 
+                meaning: meaningVi,
+                example: example,
+                exampleVi: exampleVi,
+                source: 'Smart Dictionary Fallback'
+            };
+        }
+
+        async function autoFillWithAI() {
+            const wordInput = document.getElementById('wordInput');
+            const word = wordInput.value.trim();
+            if (!word) {
+                showToast('Vui lòng nhập từ vựng tiếng Anh trước khi tra cứu!', 'warning');
+                wordInput.focus();
+                return false;
+            }
+
+            const btn = document.getElementById('aiAutoFillBtn');
+            const originalHTML = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i><span>Đang tra cứu...</span>`;
+
+            const posHint = document.getElementById('posInput').value;
+            let data = null;
+            let usedFallback = false;
+
+            try {
+                // Ưu tiên 1: Gọi Gemini AI
+                data = await fetchWordAnalysisFromGemini(word, posHint);
+            } catch (aiError) {
+                // Ưu tiên 2: Tự động chuyển sang Smart Fallback khi chạy file HTML độc lập chưa có Key hoặc mất mạng
+                usedFallback = true;
+                data = await fetchSmartFallbackDictionary(word, posHint);
+            }
+
+            try {
+                if (data) {
+                    document.getElementById('ipaInput').value = data.ipa || '';
+                    document.getElementById('meaningInput').value = data.meaning || '';
+                    document.getElementById('exampleInput').value = data.example || '';
+                    document.getElementById('exampleViInput').value = data.exampleVi || '';
+
+                    const posSelect = document.getElementById('posInput');
+const targetPos = posHint || normalizePartOfSpeech(data.pos, posHint);
+for (let opt of posSelect.options) {
+    if (opt.value === targetPos) {
+        posSelect.value = opt.value;
+        break;
+    }
+}
+
+                    if (usedFallback) {
+                        showToast(`Đã tra cứu "${word}" qua ${data.source}! (Nhập Gemini API Key để dùng AI chuyên sâu)`, 'success');
+                    } else {
+                        showToast(`Gemini AI đã hoàn tất phân tích từ "${word}"!`, 'success');
+                    }
+                    return true;
+                }
+                return false;
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = originalHTML;
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 3. HỆ THỐNG PHÁT ÂM GIỌNG ĐỌC BẢN XỨ (WEB SPEECH API + HIỆU ỨNG SÓNG ÂM)
+         * ============================================================================
+         */
+        let availableVoices = [];
+        function loadVoices() {
+            if ('speechSynthesis' in window) {
+                availableVoices = window.speechSynthesis.getVoices();
+            }
+        }
+        if ('speechSynthesis' in window) {
+            loadVoices();
+            window.speechSynthesis.onvoiceschanged = loadVoices;
+        }
+
+        function syncAccent(val) {
+            document.getElementById('voiceAccentSelect').value = val;
+            document.getElementById('voiceAccentMobile').value = val;
+        }
+
+        function speakText(text, btnElement = null, event = null) {
+            if (event) event.stopPropagation(); // Ngăn lật thẻ khi bấm nút loa
+            if (!text || !text.trim()) {
+                showToast('Không có nội dung văn bản để đọc!', 'warning');
+                return;
+            }
+
+            if (!('speechSynthesis' in window)) {
+                showToast('Trình duyệt của bạn không hỗ trợ phát âm giọng nói.', 'error');
+                return;
+            }
+
+            window.speechSynthesis.cancel();
+
+            const utterance = new SpeechSynthesisUtterance(text.trim());
+            const preferredLang = document.getElementById('voiceAccentSelect').value || 'en-US';
+            const rate = parseFloat(document.getElementById('voiceRateSelect').value) || 0.95;
+
+            utterance.lang = preferredLang;
+            utterance.rate = rate;
+
+            // Ưu tiên chọn giọng đọc tự nhiên (Google / Microsoft / Apple Natural)
+            const matchedVoices = availableVoices.filter(v => v.lang.replace('_', '-').startsWith(preferredLang));
+            const premiumVoice = matchedVoices.find(v => /Google|Natural|Premium|Enhanced|Samantha|Daniel/i.test(v.name)) || matchedVoices[0];
+            if (premiumVoice) {
+                utterance.voice = premiumVoice;
+            }
+
+            // Hiệu ứng sóng âm trên nút đang bấm
+            let originalBtnHTML = '';
+            if (btnElement) {
+                originalBtnHTML = btnElement.innerHTML;
+                btnElement.innerHTML = `
+                    <span class="inline-flex items-center justify-center gap-0.5 h-4 px-1">
+                        <span class="wave-bar"></span>
+                        <span class="wave-bar"></span>
+                        <span class="wave-bar"></span>
+                        <span class="wave-bar"></span>
+                    </span>
+                `;
+            }
+
+            utterance.onend = () => {
+                if (btnElement) btnElement.innerHTML = originalBtnHTML;
+            };
+            utterance.onerror = () => {
+                if (btnElement) btnElement.innerHTML = originalBtnHTML;
+            };
+
+            window.speechSynthesis.speak(utterance);
+        }
+
+        /**
+         * ============================================================================
+         * 4. QUẢN LÝ THƯ MỤC (FOLDERS) & FLASHCARDS
+         * ============================================================================
+         */
+        function renderFolders() {
+            const container = document.getElementById('folderListContainer');
+            const cardFolderSelect = document.getElementById('cardFolderSelect');
+            const reviewFolderFilter = document.getElementById('reviewFolderFilter');
+
+            // 1. Render sidebar thư mục
+            const allCount = cards.length;
+            let html = `
+                <div onclick="selectFolder('all')" class="flex items-center justify-between px-3 py-2.5 rounded-xl cursor-pointer transition-colors ${selectedFolderId === 'all' ? 'bg-brand-800 text-white font-semibold shadow-sm' : 'hover:bg-slate-100 text-slate-700 font-medium'}">
+                    <div class="flex items-center gap-2.5 text-sm">
+                        <i class="fa-solid fa-layer-group ${selectedFolderId === 'all' ? 'text-amber-300' : 'text-slate-400'}"></i>
+                        <span>Tất cả thư mục</span>
+                    </div>
+                    <span class="text-xs px-2 py-0.5 rounded-full ${selectedFolderId === 'all' ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-600'}">${allCount}</span>
+                </div>
+            `;
+
+            folders.forEach(folder => {
+                const count = cards.filter(c => c.folderId === folder.id).length;
+                const isActive = selectedFolderId === folder.id;
+                html += `
+                    <div onclick="selectFolder('${folder.id}')" class="group flex items-center justify-between px-3 py-2.5 rounded-xl cursor-pointer transition-colors ${isActive ? 'bg-brand-800 text-white font-semibold shadow-sm' : 'hover:bg-slate-100 text-slate-700 font-medium'}">
+                        <div class="flex items-center gap-2.5 text-sm truncate pr-2">
+                            <i class="fa-solid fa-folder ${isActive ? 'text-amber-300' : 'text-brand-700'}"></i>
+                            <span class="truncate">${escapeHTML(folder.name)}</span>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button onclick="openFolderModal('${folder.id}', event)" title="Đổi tên thư mục" class="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 p-1 rounded hover:bg-black/10 transition-opacity text-xs">
+                                <i class="fa-solid fa-pen"></i>
+                            </button>
+                            <button onclick="deleteFolder('${folder.id}', event)" title="Xóa thư mục" class="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 p-1 rounded hover:bg-black/10 transition-opacity text-xs">
+                                <i class="fa-solid fa-trash"></i>
+                            </button>
+                            <span class="text-xs px-2 py-0.5 rounded-full ${isActive ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-600'}">${count}</span>
+                        </div>
+                    </div>
+                `;
+            });
+            container.innerHTML = html;
+
+            // 2. Cập nhật dropdown chọn thư mục trong Form thêm từ & Bộ lọc ôn tập
+            const currentFormVal = cardFolderSelect.value;
+            cardFolderSelect.innerHTML = folders.map(f => `<option value="${f.id}">${escapeHTML(f.name)}</option>`).join('');
+            if (selectedFolderId !== 'all' && folders.some(f => f.id === selectedFolderId)) {
+                cardFolderSelect.value = selectedFolderId;
+            } else if (folders.some(f => f.id === currentFormVal)) {
+                cardFolderSelect.value = currentFormVal;
+            }
+
+            const currentReviewVal = reviewFolderFilter.value;
+            reviewFolderFilter.innerHTML = `<option value="all">Tất cả thư mục (${cards.length})</option>` +
+                folders.map(f => {
+                    const cnt = cards.filter(c => c.folderId === f.id).length;
+                    return `<option value="${f.id}">${escapeHTML(f.name)} (${cnt})</option>`;
+                }).join('');
+            if (currentReviewVal) reviewFolderFilter.value = currentReviewVal;
+        }
+
+        function selectFolder(folderId) {
+            selectedFolderId = folderId;
+            const titleEl = document.getElementById('currentFolderTitle');
+            if (folderId === 'all') {
+                titleEl.textContent = 'Tất cả từ vựng';
+            } else {
+                const f = folders.find(item => item.id === folderId);
+                titleEl.textContent = f ? `Thư mục: ${f.name}` : 'Tất cả từ vựng';
+                document.getElementById('cardFolderSelect').value = folderId;
+            }
+            renderFolders();
+            renderCards();
+        }
+
+        function openFolderModal(folderId = null, event = null) {
+            if (event) event.stopPropagation();
+            const modal = document.getElementById('folderModal');
+            const title = document.getElementById('folderModalTitle');
+            const input = document.getElementById('folderNameInput');
+            const hiddenId = document.getElementById('editingFolderId');
+
+            if (folderId) {
+                const folder = folders.find(f => f.id === folderId);
+                title.textContent = 'Đổi tên thư mục';
+                input.value = folder ? folder.name : '';
+                hiddenId.value = folderId;
+            } else {
+                title.textContent = 'Tạo thư mục chủ đề mới';
+                input.value = '';
+                hiddenId.value = '';
+            }
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            input.focus();
+        }
+
+        function closeFolderModal() {
+            const modal = document.getElementById('folderModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function saveFolder() {
+            const name = document.getElementById('folderNameInput').value.trim();
+            const editingId = document.getElementById('editingFolderId').value;
+
+            if (!name) {
+                showToast('Tên thư mục không được để trống!', 'warning');
+                return;
+            }
+
+            if (editingId) {
+                const idx = folders.findIndex(f => f.id === editingId);
+                if (idx !== -1) folders[idx].name = name;
+                showToast('Đã cập nhật tên thư mục!', 'success');
+            } else {
+                const newFolder = {
+                    id: 'folder_' + Date.now(),
+                    name: name
+                };
+                folders.push(newFolder);
+                selectedFolderId = newFolder.id;
+                showToast(`Đã tạo thư mục "${name}"!`, 'success');
+            }
+
+            saveState();
+            renderFolders();
+            selectFolder(selectedFolderId);
+            closeFolderModal();
+        }
+
+        function deleteFolder(folderId, event) {
+            if (event) event.stopPropagation();
+            if (folders.length <= 1) {
+                showToast('Cần giữ lại ít nhất 1 thư mục trong hệ thống!', 'warning');
+                return;
+            }
+
+            const folder = folders.find(f => f.id === folderId);
+            const fallbackFolder = folders.find(f => f.id !== folderId);
+
+            // Chuyển các thẻ trong thư mục bị xóa sang thư mục dự phòng để không mất dữ liệu học tập
+            cards.forEach(c => {
+                if (c.folderId === folderId) c.folderId = fallbackFolder.id;
+            });
+
+            folders = folders.filter(f => f.id !== folderId);
+            if (selectedFolderId === folderId) selectedFolderId = 'all';
+
+            saveState();
+            renderFolders();
+            selectFolder(selectedFolderId);
+            showToast(`Đã xóa thư mục "${folder.name}". Các thẻ đã được chuyển sang "${fallbackFolder.name}".`, 'info');
+        }
+
+        /**
+         * ============================================================================
+         * 5. HIỂN THỊ & TƯƠNG TÁC FLASHCARD
+         * ============================================================================
+         */
+        function renderCards() {
+            const container = document.getElementById('flashcardList');
+            const keyword = document.getElementById('searchInput').value.trim().toLowerCase();
+
+            let filtered = cards.filter(card => {
+                const matchFolder = selectedFolderId === 'all' || card.folderId === selectedFolderId;
+                const matchSearch = !keyword ||
+                    card.word.toLowerCase().includes(keyword) ||
+                    card.meaning.toLowerCase().includes(keyword) ||
+                    (card.example && card.example.toLowerCase().includes(keyword));
+                return matchFolder && matchSearch;
+            });
+
+            document.getElementById('filteredCardCount').textContent = `${filtered.length} thẻ`;
+
+            if (filtered.length === 0) {
+                container.innerHTML = `
+                    <div class="col-span-full bg-white rounded-2xl border border-dashed border-slate-300 p-10 text-center space-y-2">
+                        <i class="fa-solid fa-folder-open text-3xl text-slate-300"></i>
+                        <p class="text-sm font-semibold text-slate-600">Chưa có thẻ từ vựng nào trong mục này</p>
+                        <p class="text-xs text-slate-400">Hãy nhập từ tiếng Anh ở biểu mẫu phía trên và nhấn "Tra cứu AI" để tạo thẻ nhanh chóng!</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = filtered.map(card => {
+                const folderObj = folders.find(f => f.id === card.folderId);
+                const folderName = folderObj ? folderObj.name : 'Chung';
+                const stageInfo = SR_STAGES[card.stage] || SR_STAGES[0];
+                const isDue = card.nextReview <= Date.now();
+
+                return `
+                    <div class="perspective-1000 h-72 cursor-pointer group" onclick="this.querySelector('.card-inner').classList.toggle('rotate-y-180')">
+                        <div class="card-inner relative w-full h-full transition-transform duration-500 transform-style-3d">
+                            
+                            <!-- MẶT TRƯỚC FLASHCARD -->
+                            <div class="backface-hidden absolute inset-0 bg-white rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition-shadow p-5 flex flex-col justify-between">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 truncate max-w-[140px]">
+                                        <i class="fa-solid fa-folder text-brand-700 mr-1"></i>${escapeHTML(folderName)}
+                                    </span>
+                                    <div class="flex items-center gap-1.5">
+                                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${isDue ? 'bg-amber-100 text-amber-800' : 'bg-emerald-50 text-emerald-700'}">
+                                            ${isDue ? 'Đến hạn ôn' : stageInfo.label}
+                                        </span>
+                                        <button onclick="deleteCard('${card.id}', event)" title="Xóa thẻ" class="w-7 h-7 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 flex items-center justify-center transition-colors">
+                                            <i class="fa-solid fa-trash-can text-xs"></i>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div class="text-center my-auto space-y-1.5">
+                                    <span class="inline-block text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-md bg-brand-50 text-brand-800 border border-brand-100">
+                                        ${escapeHTML(card.pos || 'Noun (n)')}
+                                    </span>
+                                    <h4 class="text-2xl font-extrabold text-slate-900 tracking-tight break-words">${escapeHTML(card.word)}</h4>
+                                    <div class="flex items-center justify-center gap-2">
+                                        <span class="font-mono text-sm text-indigo-700 font-medium">${escapeHTML(card.ipa || '/.../')}</span>
+                                        <button onclick="speakText('${escapeQuotes(card.word)}', this, event)" title="Nghe phát âm từ vựng"
+                                            class="w-8 h-8 rounded-full bg-brand-50 hover:bg-brand-800 text-brand-800 hover:text-white flex items-center justify-center transition-colors shadow-2xs">
+                                            <i class="fa-solid fa-volume-high text-xs"></i>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div class="text-center text-[11px] text-slate-400 flex items-center justify-center gap-1.5">
+                                    <i class="fa-solid fa-rotate"></i> Nhấn vào thẻ để xem nghĩa & ngữ cảnh
+                                </div>
+                            </div>
+
+                            <!-- MẶT SAU FLASHCARD -->
+                            <div class="backface-hidden rotate-y-180 absolute inset-0 bg-gradient-to-br from-brand-50 via-white to-slate-50 rounded-2xl border border-brand-200 shadow-sm p-5 flex flex-col justify-between">
+                                <div class="flex items-center justify-between border-b border-brand-100 pb-2">
+                                    <span class="text-xs font-bold text-brand-900">${escapeHTML(card.word)} <span class="font-normal text-slate-500">(${escapeHTML(card.pos || '')})</span></span>
+                                    <button onclick="speakText('${escapeQuotes(card.word)}', this, event)" class="text-xs font-semibold text-brand-800 hover:underline flex items-center gap-1">
+                                        <i class="fa-solid fa-volume-high"></i> Đọc từ
+                                    </button>
+                                </div>
+
+                                <div class="my-auto space-y-3 text-left">
+                                    <div>
+                                        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Nghĩa Tiếng Việt</div>
+                                        <p class="text-base font-bold text-slate-900">${escapeHTML(card.meaning)}</p>
+                                    </div>
+
+                                    ${card.example ? `
+                                        <div class="bg-white/90 rounded-xl p-3 border border-brand-100 space-y-1">
+                                            <div class="flex items-start justify-between gap-2">
+                                                <p class="text-xs font-medium text-slate-800 italic leading-relaxed">"${escapeHTML(card.example)}"</p>
+                                                <button onclick="speakText('${escapeQuotes(card.example)}', this, event)" title="Nghe đọc câu ví dụ"
+                                                    class="shrink-0 w-7 h-7 rounded-lg bg-indigo-50 hover:bg-indigo-600 text-indigo-700 hover:text-white flex items-center justify-center transition-colors">
+                                                    <i class="fa-solid fa-volume-high text-[11px]"></i>
+                                                </button>
+                                            </div>
+                                            ${card.exampleVi ? `<p class="text-[11px] text-slate-500">→ ${escapeHTML(card.exampleVi)}</p>` : ''}
+                                        </div>
+                                    ` : '<p class="text-xs text-slate-400 italic">Chưa có câu ví dụ ngữ cảnh.</p>'}
+                                </div>
+
+                                <div class="text-center text-[11px] text-brand-700 font-medium">
+                                    Lần ôn tiếp theo: ${formatTimeRemaining(card.nextReview)}
+                                </div>
+                            </div>
+
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // Xử lý submit Form tạo thẻ mới
+        document.getElementById('vocabForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const word = document.getElementById('wordInput').value.trim();
+            if (!word) return;
+
+            let meaning = document.getElementById('meaningInput').value.trim();
+            // Nếu người dùng chưa nhập nghĩa, tự động gọi AI điền giúp
+            if (!meaning) {
+                const aiOk = await autoFillWithAI();
+                meaning = document.getElementById('meaningInput').value.trim();
+                if (!aiOk && !meaning) return;
+            }
+
+            const newCard = {
+                id: 'card_' + Date.now(),
+                folderId: document.getElementById('cardFolderSelect').value || folders[0].id,
+                word: word,
+                pos: document.getElementById('posInput').value,
+                ipa: document.getElementById('ipaInput').value.trim() || '/.../',
+                meaning: meaning,
+                example: document.getElementById('exampleInput').value.trim(),
+                exampleVi: document.getElementById('exampleViInput').value.trim(),
+                stage: 0, // Bắt đầu ở Mốc 0 (Sẵn sàng ôn tập ngay để lên Mốc 1 - 10 phút)
+                nextReview: Date.now(),
+                createdAt: Date.now()
+            };
+
+            cards.unshift(newCard);
+            saveState();
+            renderFolders();
+            renderCards();
+
+            // Reset form nhưng giữ nguyên thư mục đang chọn
+            const keepFolder = document.getElementById('cardFolderSelect').value;
+            this.reset();
+            document.getElementById('cardFolderSelect').value = keepFolder;
+            document.getElementById('wordInput').focus();
+
+            showToast(`Đã thêm "${newCard.word}" vào thư viện & lịch ôn tập!`, 'success');
+        });
+
+        function deleteCard(cardId, event) {
+            if (event) event.stopPropagation();
+            cards = cards.filter(c => c.id !== cardId);
+            saveState();
+            renderFolders();
+            renderCards();
+            showToast('Đã xóa thẻ từ vựng.', 'info');
+        }
+
+        /**
+         * ============================================================================
+         * 6. HỆ THỐNG SPACED REPETITION (5 MỐC KHOA HỌC)
+         * ============================================================================
+         */
+        function updateDueBadge() {
+            const dueCount = cards.filter(c => c.nextReview <= Date.now()).length;
+            const badge = document.getElementById('dueBadgeHeader');
+            if (dueCount > 0) {
+                badge.textContent = dueCount;
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+        }
+
+        function initReviewSession() {
+            const folderFilter = document.getElementById('reviewFolderFilter').value;
+            const currentTime = Date.now();
+
+            const pool = cards.filter(c => folderFilter === 'all' || c.folderId === folderFilter);
+            currentReviewQueue = pool
+                .filter(c => c.nextReview <= currentTime)
+                .sort((a, b) => a.nextReview - b.nextReview);
+
+            isReviewCardFlipped = false;
+            renderReviewWorkspace(pool);
+            renderUpcomingQueue(pool);
+        }
+
+        function renderReviewWorkspace(pool) {
+            const workspace = document.getElementById('reviewWorkspace');
+
+            if (pool.length === 0) {
+                workspace.innerHTML = `
+                    <div class="text-center py-8 space-y-3">
+                        <div class="w-16 h-16 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto text-2xl">
+                            <i class="fa-solid fa-layer-group"></i>
+                        </div>
+                        <h3 class="text-lg font-bold text-slate-800">Chưa có từ vựng trong thư mục này</h3>
+                        <p class="text-xs text-slate-500">Hãy chuyển sang tab "Thư viện thẻ" để thêm từ vựng mới.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            if (currentReviewQueue.length === 0) {
+                const nextCard = [...pool].sort((a, b) => a.nextReview - b.nextReview)[0];
+                workspace.innerHTML = `
+                    <div class="text-center py-8 space-y-4">
+                        <div class="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto text-3xl">
+                            <i class="fa-solid fa-circle-check"></i>
+                        </div>
+                        <div class="space-y-1">
+                            <h3 class="text-xl font-extrabold text-slate-900">Tuyệt vời! Bạn đã hoàn thành hết từ đến hạn</h3>
+                            <p class="text-sm text-slate-500">
+                                Từ tiếp theo cần ôn là <b class="text-brand-800">${escapeHTML(nextCard.word)}</b> sau <b class="text-indigo-700">${formatTimeRemaining(nextCard.nextReview)}</b>.
+                            </p>
+                        </div>
+                        <div class="pt-2 flex flex-wrap justify-center gap-3">
+                            <button onclick="forceReviewEarly()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors">
+                                <i class="fa-solid fa-forward-fast mr-1"></i> Ôn tập trước hạn ngay bây giờ
+                            </button>
+                            <button onclick="switchTab('attendance')" class="px-4 py-2.5 rounded-xl bg-brand-800 hover:bg-brand-900 text-white text-xs font-semibold transition-colors">
+                                <i class="fa-solid fa-calendar-check mr-1"></i> Điểm danh ngày học
+                            </button>
+                        </div>
+                    </div>
+                `;
+                return;
+            }
+
+            const card = currentReviewQueue[0];
+            const currentStageObj = SR_STAGES[card.stage] || SR_STAGES[0];
+            const nextStageNum = Math.min(card.stage + 1, 5);
+            const nextStageObj = SR_STAGES[nextStageNum];
+
+            workspace.innerHTML = `
+                <div class="space-y-5">
+                    <div class="flex items-center justify-between text-xs">
+                        <span class="font-bold text-brand-800 bg-brand-50 px-3 py-1 rounded-full border border-brand-200">
+                            Cần ôn ngay: ${currentReviewQueue.length} từ
+                        </span>
+                        <span class="font-semibold text-slate-500">
+                            Cấp độ hiện tại: <b class="text-slate-800">${currentStageObj.label}</b>
+                        </span>
+                    </div>
+
+                    <!-- Thẻ ôn tập tương tác -->
+                    <div onclick="flipReviewCard()" class="cursor-pointer bg-gradient-to-b from-slate-50 to-white border-2 ${isReviewCardFlipped ? 'border-brand-300' : 'border-slate-200'} rounded-2xl p-6 sm:p-8 text-center min-h-[260px] flex flex-col justify-center items-center transition-all shadow-sm">
+                        <span class="text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded bg-slate-200/70 text-slate-700 mb-2">
+                            ${escapeHTML(card.pos || 'Vocabulary')}
+                        </span>
+                        <h3 class="text-3xl sm:text-4xl font-extrabold text-slate-900 mb-2">${escapeHTML(card.word)}</h3>
+                        <div class="flex items-center justify-center gap-2 mb-4">
+                            <span class="font-mono text-base text-indigo-700 font-medium">${escapeHTML(card.ipa || '')}</span>
+                            <button onclick="speakText('${escapeQuotes(card.word)}', this, event)" class="w-9 h-9 rounded-full bg-brand-800 hover:bg-brand-900 text-white flex items-center justify-center shadow-sm transition-transform active:scale-95">
+                                <i class="fa-solid fa-volume-high text-sm"></i>
+                            </button>
+                        </div>
+
+                        ${!isReviewCardFlipped ? `
+                            <p class="text-xs text-slate-400 mt-4 animate-pulse">
+                                <i class="fa-solid fa-hand-pointer mr-1"></i> Nhấn vào thẻ để kiểm tra nghĩa & câu ví dụ
+                            </p>
+                        ` : `
+                            <div class="w-full pt-4 mt-2 border-t border-slate-200 space-y-3 text-center animate-fadeIn">
+                                <p class="text-xl font-bold text-brand-900">${escapeHTML(card.meaning)}</p>
+                                ${card.example ? `
+                                    <div class="max-w-lg mx-auto bg-brand-50/70 border border-brand-100 rounded-xl p-3 text-left">
+                                        <div class="flex items-start justify-between gap-2">
+                                            <p class="text-xs sm:text-sm font-medium text-slate-800 italic">"${escapeHTML(card.example)}"</p>
+                                            <button onclick="speakText('${escapeQuotes(card.example)}', this, event)" class="shrink-0 w-7 h-7 rounded-lg bg-white text-brand-800 border border-brand-200 flex items-center justify-center">
+                                                <i class="fa-solid fa-volume-high text-xs"></i>
+                                            </button>
+                                        </div>
+                                        ${card.exampleVi ? `<p class="text-xs text-slate-600 mt-1">→ ${escapeHTML(card.exampleVi)}</p>` : ''}
+                                    </div>
+                                ` : ''}
+                            </div>
+                        `}
+                    </div>
+
+                    <!-- Nút đánh giá trí nhớ theo Spaced Repetition -->
+                    ${!isReviewCardFlipped ? `
+                        <button onclick="flipReviewCard()" class="w-full py-3.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl font-bold text-sm transition-colors">
+                            Hiển thị đáp án
+                        </button>
+                    ` : `
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <button onclick="submitReviewResult(false)" class="py-3 px-4 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 font-bold text-xs sm:text-sm flex flex-col items-center justify-center transition-colors">
+                                <span><i class="fa-solid fa-rotate-left mr-1"></i> Chưa nhớ từ này</span>
+                                <span class="text-[11px] font-normal text-rose-600 mt-0.5">Đặt lại về Mốc 1 (Ôn lại sau 10 phút)</span>
+                            </button>
+                            <button onclick="submitReviewResult(true)" class="py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm flex flex-col items-center justify-center shadow-sm transition-colors">
+                                <span><i class="fa-solid fa-check mr-1"></i> Đã nhớ chính xác</span>
+                                <span class="text-[11px] font-normal text-emerald-100 mt-0.5">Lên ${nextStageObj.label}</span>
+                            </button>
+                        </div>
+                    `}
+                </div>
+            `;
+        }
+
+        function flipReviewCard() {
+            isReviewCardFlipped = !isReviewCardFlipped;
+            const folderFilter = document.getElementById('reviewFolderFilter').value;
+            const pool = cards.filter(c => folderFilter === 'all' || c.folderId === folderFilter);
+            renderReviewWorkspace(pool);
+        }
+
+        function submitReviewResult(remembered) {
+            if (currentReviewQueue.length === 0) return;
+            const card = currentReviewQueue[0];
+            const cardIdx = cards.findIndex(c => c.id === card.id);
+            if (cardIdx === -1) return;
+
+            if (remembered) {
+                // Tiến lên mốc tiếp theo trong 5 mốc Spaced Repetition
+                const nextStage = Math.min((cards[cardIdx].stage || 0) + 1, 5);
+                const delay = SR_STAGES[nextStage].delayMs;
+                cards[cardIdx].stage = nextStage;
+                cards[cardIdx].nextReview = Date.now() + delay;
+                showToast(`Đã lên ${SR_STAGES[nextStage].label}!`, 'success');
+            } else {
+                // Quên -> Quay về Mốc 1 (sau 10 phút ôn lại)
+                cards[cardIdx].stage = 1;
+                cards[cardIdx].nextReview = Date.now() + SR_STAGES[1].delayMs;
+                showToast('Đã đặt lịch ôn lại sau 10 phút (Mốc 1).', 'info');
+            }
+
+            // Tự động ghi nhận điểm danh ngày học khi người dùng hoàn thành 1 lượt ôn tập
+            const today = getTodayStr();
+            if (!attendanceDates.includes(today)) {
+                attendanceDates.push(today);
+            }
+
+            saveState();
+            renderCards();
+            renderAttendanceView();
+            initReviewSession();
+        }
+
+        function forceReviewEarly() {
+            const folderFilter = document.getElementById('reviewFolderFilter').value;
+            const pool = cards.filter(c => folderFilter === 'all' || c.folderId === folderFilter);
+            if (pool.length === 0) return;
+            currentReviewQueue = [...pool].sort((a, b) => a.nextReview - b.nextReview);
+            isReviewCardFlipped = false;
+            renderReviewWorkspace(pool);
+        }
+
+        function renderUpcomingQueue(pool) {
+            const listEl = document.getElementById('upcomingQueueList');
+            const sorted = [...pool].sort((a, b) => a.nextReview - b.nextReview);
+
+            if (sorted.length === 0) {
+                listEl.innerHTML = `<p class="text-xs text-slate-400 py-3 text-center">Chưa có dữ liệu từ vựng.</p>`;
+                return;
+            }
+
+            listEl.innerHTML = sorted.map(card => {
+                const isDue = card.nextReview <= Date.now();
+                const stageLabel = (SR_STAGES[card.stage] || SR_STAGES[0]).label;
+                return `
+                    <div class="py-2.5 flex items-center justify-between gap-2 text-xs">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="font-bold text-slate-800 truncate">${escapeHTML(card.word)}</span>
+                            <span class="text-[10px] px-2 py-0.5 rounded bg-slate-100 text-slate-600 shrink-0">${stageLabel}</span>
+                        </div>
+                        <span class="font-mono font-semibold shrink-0 ${isDue ? 'text-amber-600' : 'text-emerald-700'}">
+                            ${isDue ? '● Sẵn sàng ôn' : formatTimeRemaining(card.nextReview)}
+                        </span>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        /**
+         * ============================================================================
+         * 7. HỆ THỐNG ĐIỂM DANH HÀNG NGÀY & THỐNG KÊ TIẾN ĐỘ
+         * ============================================================================
+         */
+        function getTodayStr() {
+            const d = new Date();
+            const year = d.getFullYear();
+            const month = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
+
+        function calculateStreak() {
+            if (attendanceDates.length === 0) return 0;
+            const uniqueSorted = [...new Set(attendanceDates)].sort().reverse();
+            const today = getTodayStr();
+            const yesterdayDate = new Date();
+            yesterdayDate.setDate(yesterdayDate.getDate() - 1);
+            const yesterday = `${yesterdayDate.getFullYear()}-${String(yesterdayDate.getMonth() + 1).padStart(2, '0')}-${String(yesterdayDate.getDate()).padStart(2, '0')}`;
+
+            if (uniqueSorted[0] !== today && uniqueSorted[0] !== yesterday) {
+                return 0;
+            }
+
+            let streak = 1;
+            let cursor = new Date(uniqueSorted[0]);
+            for (let i = 1; i < uniqueSorted.length; i++) {
+                cursor.setDate(cursor.getDate() - 1);
+                const expected = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, '0')}-${String(cursor.getDate()).padStart(2, '0')}`;
+                if (uniqueSorted[i] === expected) {
+                    streak++;
+                } else {
+                    break;
+                }
+            }
+            return streak;
+        }
+
+        function performDailyCheckIn() {
+            const today = getTodayStr();
+            if (!attendanceDates.includes(today)) {
+                attendanceDates.push(today);
+                saveState();
+                renderAttendanceView();
+                showToast('Điểm danh thành công! Bạn đã duy trì chuỗi ngày luyện tập.', 'success');
+            } else {
+                showToast('Hôm nay bạn đã điểm danh rồi!', 'info');
+            }
+        }
+
+        function renderAttendanceView() {
+            const today = getTodayStr();
+            const isCheckedToday = attendanceDates.includes(today);
+            const streak = calculateStreak();
+
+            document.getElementById('headerStreakCount').textContent = streak;
+            document.getElementById('streakDisplayBig').textContent = streak;
+            document.getElementById('totalCheckInDays').textContent = `Tổng số ngày đã điểm danh: ${new Set(attendanceDates).size} ngày`;
+
+            const dObj = new Date();
+            document.getElementById('todayDateLabel').textContent = `Hôm nay: ${dObj.toLocaleDateString('vi-VN', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' })}`;
+
+            const checkInBtn = document.getElementById('checkInBtn');
+            const checkInBtnText = document.getElementById('checkInBtnText');
+            if (isCheckedToday) {
+                checkInBtn.className = 'px-6 py-3.5 rounded-xl font-bold text-sm shadow-lg transition-all flex items-center gap-2 bg-emerald-500 text-white cursor-default';
+                checkInBtnText.textContent = 'Đã điểm danh hôm nay ✓';
+            } else {
+                checkInBtn.className = 'px-6 py-3.5 rounded-xl font-bold text-sm shadow-lg transition-all flex items-center gap-2 bg-amber-400 hover:bg-amber-300 text-slate-950 cursor-pointer';
+                checkInBtnText.textContent = 'Điểm danh hôm nay';
+            }
+
+            // Render lịch 14 ngày gần nhất
+            const calendarGrid = document.getElementById('attendanceCalendarGrid');
+            let calHTML = '';
+            for (let i = 13; i >= 0; i--) {
+                const date = new Date();
+                date.setDate(date.getDate() - i);
+                const dateStr = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+                const checked = attendanceDates.includes(dateStr);
+                const isToday = dateStr === today;
+                const dayLabel = date.toLocaleDateString('vi-VN', { weekday: 'short' });
+                const dayNum = `${date.getDate()}/${date.getMonth() + 1}`;
+
+                calHTML += `
+                    <div class="p-2.5 rounded-xl border text-center flex flex-col items-center justify-center gap-1 ${checked ? 'bg-emerald-50 border-emerald-300 text-emerald-900' : (isToday ? 'bg-amber-50 border-amber-300 text-amber-900' : 'bg-slate-50 border-slate-200 text-slate-400')}">
+                        <span class="text-[10px] font-bold uppercase">${dayLabel}</span>
+                        <div class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold ${checked ? 'bg-emerald-600 text-white' : 'bg-white border border-slate-200 text-slate-600'}">
+                            ${checked ? '<i class="fa-solid fa-check"></i>' : dayNum}
+                        </div>
+                    </div>
+                `;
+            }
+            calendarGrid.innerHTML = calHTML;
+
+            // Render biểu đồ thống kê 5 mốc ghi nhớ
+            const statsContainer = document.getElementById('masteryStatsContainer');
+            const totalCards = Math.max(cards.length, 1);
+            statsContainer.innerHTML = SR_STAGES.map(st => {
+                const count = cards.filter(c => (c.stage || 0) === st.stage).length;
+                const percent = Math.round((count / totalCards) * 100);
+                return `
+                    <div class="space-y-1">
+                        <div class="flex justify-between text-xs font-semibold">
+                            <span class="text-slate-700">${st.label}</span>
+                            <span class="text-slate-500">${count} từ (${percent}%)</span>
+                        </div>
+                        <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                            <div class="h-full bg-brand-800 rounded-full transition-all duration-500" style="width: ${percent}%"></div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        /**
+         * ============================================================================
+         * 8. NHẬP / XUẤT DỮ LIỆU THƯ VIỆN CÁ NHÂN (.TXT / .CSV / .JSON)
+         * ============================================================================
+         */
+        document.getElementById('fileUpload').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const targetFolderId = selectedFolderId === 'all' ? folders[0].id : selectedFolderId;
+            const reader = new FileReader();
+
+            reader.onload = function(event) {
+                const content = event.target.result;
+                let importedCount = 0;
+
+                if (file.name.endsWith('.json')) {
+                    try {
+                        const parsed = JSON.parse(content);
+                        if (Array.isArray(parsed.folders)) {
+                            parsed.folders.forEach(f => {
+                                if (!folders.some(existing => existing.id === f.id)) folders.push(f);
+                            });
+                        }
+                        const importedCards = Array.isArray(parsed) ? parsed : (parsed.cards || []);
+                        importedCards.forEach(c => {
+                            if (c.word && c.meaning) {
+                                cards.unshift({
+                                    ...c,
+                                    id: 'card_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                                    folderId: folders.some(f => f.id === c.folderId) ? c.folderId : targetFolderId,
+                                    stage: c.stage || 0,
+                                    nextReview: c.nextReview || Date.now()
+                                });
+                                importedCount++;
+                            }
+                        });
+                    } catch (err) {
+                        showToast('File JSON không hợp lệ!', 'error');
+                    }
+                } else {
+                    const lines = content.split(/\r?\n/);
+                    lines.forEach(line => {
+                        const parts = line.split(/[-:|\t]/);
+                        if (parts.length >= 2) {
+                            const word = parts[0].trim();
+                            const meaning = parts.slice(1).join(' ').trim();
+                            if (word && meaning) {
+                                cards.unshift({
+                                    id: 'card_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                                    folderId: targetFolderId,
+                                    word,
+                                    pos: 'Noun (n)',
+                                    ipa: '/.../',
+                                    meaning,
+                                    example: '',
+                                    exampleVi: '',
+                                    stage: 0,
+                                    nextReview: Date.now(),
+                                    createdAt: Date.now()
+                                });
+                                importedCount++;
+                            }
+                        }
+                    });
+                }
+
+                saveState();
+                renderFolders();
+                renderCards();
+                e.target.value = '';
+                showToast(`Đã nhập thành công ${importedCount} từ vựng vào thư viện!`, 'success');
+            };
+
+            reader.readAsText(file);
+        });
+
+        function exportData(format) {
+            const targetCards = selectedFolderId === 'all'
+                ? cards
+                : cards.filter(c => c.folderId === selectedFolderId);
+
+            if (targetCards.length === 0) {
+                showToast('Không có dữ liệu từ vựng để xuất!', 'warning');
+                return;
+            }
+
+            let blob, filename;
+            if (format === 'json') {
+                const backupObj = { folders, cards: targetCards, exportedAt: new Date().toISOString() };
+                blob = new Blob([JSON.stringify(backupObj, null, 2)], { type: 'application/json;charset=utf-8' });
+                filename = `E-StudyVocabAI-Backup-${getTodayStr()}.json`;
+            } else {
+                const txtContent = targetCards.map(c =>
+                    `${c.word} ${c.ipa ? c.ipa : ''} (${c.pos || ''}) - ${c.meaning}${c.example ? ` | VD: ${c.example}` : ''}`
+                ).join('\n');
+                blob = new Blob([txtContent], { type: 'text/plain;charset=utf-8' });
+                filename = `Tu-Vung-Ca-Nhan-${getTodayStr()}.txt`;
+            }
+
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = filename;
+            link.click();
+            showToast(`Đã tải xuống tệp ${filename}`, 'success');
+        }
+
+        /**
+         * ============================================================================
+         * 9. TIỆN ÍCH ĐIỀU HƯỚNG TAB & ĐỊNH DẠNG THỜI GIAN
+         * ============================================================================
+         */
+        function switchTab(tabName) {
+            ['library', 'review', 'attendance'].forEach(t => {
+                const view = document.getElementById(`view-${t}`);
+                const btn = document.getElementById(`tab-${t}`);
+                if (t === tabName) {
+                    view.classList.remove('hidden');
+                    btn.className = 'tab-btn px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center gap-2 bg-white text-brand-800 shadow-sm';
+                } else {
+                    view.classList.add('hidden');
+                    btn.className = 'tab-btn px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center gap-2 text-slate-600 hover:text-slate-900 relative';
+                }
+            });
+
+            if (tabName === 'review') initReviewSession();
+            if (tabName === 'attendance') renderAttendanceView();
+        }
+
+        function formatTimeRemaining(targetTimestamp) {
+            const diff = targetTimestamp - Date.now();
+            if (diff <= 0) return 'Ngay bây giờ';
+            const mins = Math.floor(diff / 60000);
+            if (mins < 60) return `${mins} phút ${Math.floor((diff % 60000) / 1000)}s`;
+            const hours = Math.floor(mins / 60);
+            if (hours < 24) return `${hours} giờ ${mins % 60} phút`;
+            const days = Math.floor(hours / 24);
+            return `${days} ngày ${hours % 24} giờ`;
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            const colors = {
+                success: 'bg-emerald-900 text-white border-emerald-700',
+                error: 'bg-rose-900 text-white border-rose-700',
+                warning: 'bg-amber-800 text-white border-amber-600',
+                info: 'bg-slate-900 text-white border-slate-700'
+            };
+            const icons = {
+                success: 'fa-circle-check text-emerald-400',
+                error: 'fa-circle-exclamation text-rose-400',
+                warning: 'fa-triangle-exclamation text-amber-400',
+                info: 'fa-circle-info text-sky-400'
+            };
+
+            const toast = document.createElement('div');
+            toast.className = `pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl border shadow-lg text-xs sm:text-sm font-medium transition-all duration-300 ${colors[type] || colors.info}`;
+            toast.innerHTML = `<i class="fa-solid ${icons[type] || icons.info} text-base"></i><span>${escapeHTML(message)}</span>`;
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(8px)';
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        }
+
+        function escapeHTML(str) {
+            if (!str) return '';
+            return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+        }
+
+        function escapeQuotes(str) {
+            if (!str) return '';
+            return String(str).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+        }
+
+        function copyBackupToClipboard() {
+            try {
+                const backupText = JSON.stringify({ folders, cards, attendanceDates }, null, 2);
+                const tempTextarea = document.createElement('textarea');
+                tempTextarea.value = backupText;
+                tempTextarea.style.position = 'fixed';
+                tempTextarea.style.opacity = '0';
+                document.body.appendChild(tempTextarea);
+                tempTextarea.select();
+                const ok = document.execCommand('copy');
+                document.body.removeChild(tempTextarea);
+                if (ok) {
+                    showToast('Đã sao chép toàn bộ dữ liệu JSON vào bộ nhớ tạm!', 'success');
+                } else {
+                    showToast('Không thể sao chép tự động, vui lòng dùng nút Sao lưu JSON.', 'warning');
+                }
+            } catch (err) {
+                showToast('Lỗi khi sao chép dữ liệu.', 'error');
+            }
+        }
+
+        // Đăng ký toàn bộ hàm giao diện vào window để đảm bảo không bao giờ xảy ra lỗi ReferenceError
+        Object.assign(window, {
+            openApiKeyModal,
+            closeApiKeyModal,
+            saveApiKey,
+            clearApiKey,
+            autoFillWithAI,
+            syncAccent,
+            speakText,
+            selectFolder,
+            openFolderModal,
+            closeFolderModal,
+            saveFolder,
+            deleteFolder,
+            renderCards,
+            deleteCard,
+            initReviewSession,
+            flipReviewCard,
+            submitReviewResult,
+            forceReviewEarly,
+            performDailyCheckIn,
+            exportData,
+            copyBackupToClipboard,
+            switchTab,
+            showToast,
+            escapeHTML
+        });
+
+        // Khởi chạy ứng dụng & bộ đếm thời gian thực cho Spaced Repetition
+        window.addEventListener('DOMContentLoaded', () => {
+            updateApiStatusUI();
+            renderFolders();
+            renderCards();
+            renderAttendanceView();
+            updateDueBadge();
+
+            // Cập nhật đếm ngược thời gian thực mỗi giây
+            setInterval(() => {
+                updateDueBadge();
+                if (!document.getElementById('view-review').classList.contains('hidden')) {
+                    const folderFilter = document.getElementById('reviewFolderFilter').value;
+                    const pool = cards.filter(c => folderFilter === 'all' || c.folderId === folderFilter);
+                    renderUpcomingQueue(pool);
+                }
+            }, 1000);
+        }); 
+        const posSelectEl = document.getElementById('posInput');
+const wordInputEl = document.getElementById('wordInput'); // nếu ô nhập từ tên khác thì sửa lại đúng tên id đó
+
+if (posSelectEl && wordInputEl && typeof autoFillWithAI === 'function') {
+  posSelectEl.addEventListener('change', () => {
+    if (wordInputEl.value.trim() !== '') {
+      autoFillWithAI();
+    }
+  });
+}
+    </script>
+</body>
+</html>
